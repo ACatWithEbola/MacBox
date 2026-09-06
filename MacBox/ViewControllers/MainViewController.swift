@@ -928,7 +928,9 @@ class MainViewController: NSViewController {
             // Set process arguments
             let argsString: String = "--args"
             let args:[String] = launchSettings ?
-            ["-W", vmAppArg,vmAppVersion,argsString,"-P","\(vmPath)","-S"] :
+            // "-n" is required so opening a VM's settings always spawns a new 86Box instance,
+            // instead of just re-activating one already running for another VM
+            ["-n", "-W", vmAppArg,vmAppVersion,argsString,"-P","\(vmPath)","-S"] :
             vmFullScreen ?
             ["-n", "-W", vmAppArg,vmAppVersion,argsString,"-P","\(vmPath)","-V",vmName, "-F"] :
             ["-n", "-W", vmAppArg,vmAppVersion,argsString,"-P","\(vmPath)","-V",vmName]
