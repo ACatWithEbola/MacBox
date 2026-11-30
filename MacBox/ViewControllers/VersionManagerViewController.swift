@@ -269,19 +269,32 @@ class VersionManagerViewController: NSViewController {
                     if downloadURL.lowercased().contains("macos") {
                         if let url = URL(string: downloadURL) {
                             downloadEmulatorBinary(url: url)
+                            return
                         }
                     }
                 }
                 else {
                     // Experimental
-                    if downloadURL.lowercased().contains("recommended") && downloadURL.lowercased().contains("macos") {
-                        if let url = URL(string: "https://ci.86box.net/job/86Box/lastSuccessfulBuild/artifact/" + downloadURL) {
-                            downloadEmulatorBinary(url: url)
+                    let filename = (downloadURL as NSString).lastPathComponent.lowercased()
+                    if filename.contains("macos") && filename.hasSuffix(".zip"),
+                       let buildNumber = versionInfoObject.emulatorUpdateObject?.tag_name,
+                       !buildNumber.isEmpty, buildNumber.allSatisfy({ $0.isNumber }),
+                       let buildURL = URL(string: "https://ci.86box.net/job/86Box/\(buildNumber)/artifact/") {
+                        let url = downloadURL.split(separator: "/").reduce(buildURL) {
+                            $0.appendingPathComponent(String($1))
                         }
+                        downloadEmulatorBinary(url: url)
+                        return
                     }
                 }
             }
         }
+        emulatorUpdateProgressIndicator.isHidden = true
+        emulatorUpdateButton.isHidden = false
+        let alert = NSAlert()
+        alert.messageText = "86Box update unavailable"
+        alert.informativeText = "MacBox could not find a macOS download for this build. Check for updates again and try later."
+        alert.runModal()
     }
     
     // Download 86Box binary
