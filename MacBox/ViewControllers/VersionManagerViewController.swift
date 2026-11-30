@@ -321,8 +321,9 @@ class VersionManagerViewController: NSViewController {
     private func updateEmulatorBinary(location: URL) {
         let versionInfoObject = MainViewController.instance.versionInfoObject
         
-        var tempURL = homeDirURL
-        tempURL.appendPathComponent("tmp")
+        // Isolate this attempt from files left by previous updates.
+        let tempURL = homeDirURL.appendingPathComponent("tmp", isDirectory: true)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
         
         var fileURL = tempURL
         fileURL.appendPathComponent(location.lastPathComponent + ".zip")
@@ -395,8 +396,8 @@ class VersionManagerViewController: NSViewController {
                 MainViewController.instance.checkFor86Box(url: emulatorDefaultInstallationURL, appVer: binaryAppVer, buildVer: binaryBuildVer)
             }
             
-            // Delete temporary file
-            deleteTmpFile(url: fileURL)
+            // Remove only this completed attempt's staging directory.
+            deleteTmpFile(url: tempURL)
             
             // Update buttons status
             emulatorUpdateProgressIndicator.isHidden = true
@@ -660,6 +661,22 @@ extension VersionManagerViewController: URLSessionDownloadDelegate {
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         if let info = downloadTasks.first(where: { $0.downloadTask == downloadTask }) {
             if info.type == .emulator {
+                let response = downloadTask.response as? HTTPURLResponse
+                let signature: Data? = {
+                    guard let handle = try? FileHandle(forReadingFrom: location) else { return nil }
+                    defer { handle.closeFile() }
+                    return handle.readData(ofLength: 4)
+                }()
+                guard response?.statusCode == 200, signature == Data([0x50, 0x4b, 0x03, 0x04]) else {
+                    info.progressIndicator.isHidden = true
+                    info.updateButton.isHidden = false
+                    let alert = NSAlert()
+                    alert.alertStyle = .warning
+                    alert.messageText = "86Box download failed"
+                    alert.informativeText = "The server did not return a valid ZIP archive. Please try again later."
+                    alert.runModal()
+                    return
+                }
                 updateEmulatorBinary(location: location)
             }
             else if info.type == .roms {
